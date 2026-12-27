@@ -1,44 +1,38 @@
 # PetroView
 
-**Oilfield production analytics and forecasting for Norway’s Volve field**
+[**Open the interactive dashboard**](https://athasfin.github.io/PetroView/) · [Watch the 51-second demo](https://athasfin.github.io/PetroView/PetroView-demo.mp4) · [Engineering notebook](docs/engineering.md) · [Download the project](https://github.com/athasfin/PetroView/archive/refs/heads/main.zip)
 
-### [Open the live dashboard ↗](https://athasfin.github.io/PetroView/)
+**When Volve's oil rate fell by two thirds in December 2014, was the reservoir declining?** Two producers reported zero on-stream hours that month. A third kept running for 734 hours while its rate fell sharply. Those observations call for different investigations.
 
-Select a well, switch between oil, gas and water cut, or compare three forecasts against recorded production. The dashboard runs in your browser without a download or sign-in.
+PetroView connects monthly production, uptime, six forecasting methods and water handling costs across six North Sea producers. The historical record spans February 2008 to September 2016.
 
-[![PetroView dashboard preview showing field production, forecast errors and well rankings](docs/PetroView-Preview.png)](https://athasfin.github.io/PetroView/)
+[![Volve production history, flagged changes and well contributions](docs/PetroView-Preview.png)](https://athasfin.github.io/PetroView/)
 
-PetroView uses Python and SQLite to turn daily production records from six North Sea wells into a dashboard, an Excel operating margin model and a Power BI report. It tracks oil, gas and produced water from February 2008 through September 2016.
+## Try the December 2014 case
 
-**Key finding** — Across 80 monthly tests, using the previous month’s oil rate reduced mean absolute error by 427 barrels per day compared with a random forest.
+1. In **Production**, choose F-12 and switch from oil to on-stream hours.
+2. In **Events**, compare the December drop with January's restart. Switch to F-11 and inspect the same month.
+3. In **Forecasts**, select All producers. Compare the forest with the previous month's rate. Hover or tap a point for the percentile estimates.
+4. In **Economics**, change the water cost from $3 to $4 per barrel. The modeled margin falls by $96.35 million over the full field history.
 
-[Download the complete project](https://github.com/athasfin/PetroView/archive/refs/heads/main.zip) · [Compare models](#which-model-performed-best) · [Reproduce the results](#rebuild) · [Report a problem](https://github.com/athasfin/PetroView/issues/new/choose)
+Every view exports a CSV. The [offline dashboard](PetroView-Volve.html) also works locally after downloading the project.
 
-## Explore the project
+## Forecast results
 
-For offline access, extract the ZIP and open `PetroView-Volve.html` in a browser. The dashboard works offline without Python or a server.
+Across 80 rolling one-month tests, repeating the last measured rate beat the random forest by **427 bbl/day** in mean absolute error. Eight months below the training range accounted for 92% of this gap. The [error analysis](docs/engineering.md) explains the limitation and why this hindsight diagnosis cannot be used as a forecast rule.
 
-| Start here | What to explore |
-| --- | --- |
-| [Interactive dashboard](https://athasfin.github.io/PetroView/) | Open in a browser. Switch producers, inspect water cut and export predictions. |
-| [Excel economics](Volve-Economics.xlsx) | Change the price and cost assumptions to see annual operating margins. |
-| [Power BI project](PowerBI/PetroView.pbip) | Open the complete project folder in Power BI Desktop. |
-| [Monthly volumes](production.csv) | Inspect 311 well-month records in standard cubic metres. |
-| [Forecast results](backtest.csv) | Check predictions against observations in barrels per day. |
-
-## Which model performed best?
-
-![Volve recorded oil rates and one-month random forest forecasts from 2010 to 2016](docs/field.svg)
-
-Each model predicted the next month’s average daily oil rate. The table shows mean absolute error (MAE) from February 2010 through September 2016, including shutdowns. Lower values indicate smaller errors.
-
-| Field model | MAE (bbl/day) |
+| Method | Field MAE (bbl/day) |
 |---|---:|
-| Previous month | 2,768 |
+| Last month | 2,768 |
 | Random forest | 3,196 |
-| Exponential decline | 3,506 |
+| Arps harmonic | 3,375 |
+| Arps hyperbolic | 3,436 |
+| Log trend | 3,506 |
+| Arps exponential | 3,506 |
 
-The plots show retrospective predictions through September 2016, when field production stopped. No post-closure volumes are projected.
+The independent P10–P90 interval covered **61 of 80** field months against a nominal 80% target. The field history includes shutdown effects. These comparisons do not establish future field performance.
+
+![Recorded monthly rates and forest predictions](docs/field.svg)
 
 ## Production by well
 
@@ -60,11 +54,20 @@ The two largest producers supplied about 85% of recorded oil. Water cut here is 
 - The importer filters 15,634 daily rows by flow kind, retains 9,161 production rows and checks for duplicate well dates. SQLite aggregates the daily volumes. Monthly sheet totals for oil, gas and produced water match the daily sums within 0.01 Sm³ at each well and month, comparing missing totals as zero for this audit only.
 - production.csv contains 311 monthly records from six producers. All three volume columns are standard cubic metres. Source zero months remain. Months without an oil entry are excluded. The field series sums reporting wells. Annual totals include the partial first and final years.
 - Daily oil rate = monthly oil × 6.28981077 divided by calendar days. Water cut = produced water divided by oil plus water. Zero liquids give a missing ratio.
-- This is an AI-assisted educational project. The analysis is specific to one historical field.
 
-## Model design
 
-Each forecast uses the preceding six contiguous monthly rates, previous water cut (−1 for undefined) and previous average daily gas. Each field or well gets a separate 80-tree random forest with at least two observations per leaf. Each test uses all earlier eligible training rows, starting after 18 training targets. No target-month inputs are used. The decline baseline fits a nonpositive linear trend to log(1 + rate) over the preceding six months and floors the result at zero. Persistence uses the last rate. Scores include shutdown effects. One-month errors do not establish multi-year accuracy. F-5 has too little history and F-1 C has just one test. Never sum field and well rows in backtest.csv.
+## Methodology
+
+Each test uses only prior observations. The first 24 months provide six lagged rates and 18 training targets. The random forest uses 80 trees, minimum leaf size two, seed 42, six monthly oil rates, the previous water cut (−1 when undefined) and the previous daily average gas rate. It is refitted before each prediction. No post-closure production is forecast.
+
+The [engineering module](engineering.py) fits three fixed-exponent Arps models, estimates historical percentiles and flags abrupt rate changes. The [notebook](docs/engineering.md) documents parameter bounds, zero-month fallbacks, interval coverage and per-well limitations.
+
+| Output | Contents |
+|---|---|
+| [Production](production.csv) and [on-stream hours](onstream.csv) | Monthly well volumes in Sm³ and hours by producer |
+| [Forecasts](backtest.csv) | Actual and modeled rates in bbl/day, percentiles, fallback flag and training range |
+| [Event log](events.csv) | Prior and current rates, robust deviation scores |
+| [Presentation guide](docs/walkthrough.md) | Timed prompts for a live demonstration |
 
 ## Excel and Power BI
 
@@ -82,9 +85,10 @@ python build.py
 python powerbi.py
 python docs/figure.py
 python verify.py
+python docs/study.py
 ```
 
-For full source verification replace the build step with `python build.py "Volve production data.xlsx"` using the pinned workbook. Otherwise production.csv supports an offline rebuild. The Excel file is a separate editable snapshot tied to annual.csv by the verification script. Rebuilding does not overwrite it. The .pbip file must stay alongside its two directories.
+For full source verification replace the build step with `python build.py "Volve production data.xlsx"` using the pinned workbook. Otherwise the production and on-stream CSV files support an offline rebuild. The Excel file is a separate editable snapshot tied to annual.csv by the verification script. Rebuilding does not overwrite it. The .pbip file must stay alongside its two directories.
 
 
 ## Implementation

@@ -1,45 +1,1078 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PetroView • Production review</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#eef3f5;color:#143044;font:15px system-ui;font-variant-numeric:tabular-nums}header{background:#102f42;color:white;padding:19px 5%;display:flex;align-items:center;gap:13px}header b{font-size:23px}header span{margin-left:auto;color:#ffd799;font-size:13px}main{width:92%;max-width:1120px;margin:auto;padding:22px 0}h1{letter-spacing:-1px;font-size:30px;margin:0}h2{font-size:18px;margin:0 0 6px}p,small{color:#506879;line-height:1.55;margin:4px 0 10px}section,article{background:white;border:1px solid #dce5e9;border-radius:13px;padding:19px}section{margin-top:15px}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:12px}strong{display:block;font-size:27px;margin-top:7px}select,button{font:inherit;color:#113848;border:1px solid #b8cbd3;border-radius:7px;padding:8px;background:white;cursor:pointer}button{background:#12685e;color:white}svg{width:100%;display:block}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:right;padding:10px;border-bottom:1px solid #e4ebef}th:first-child,td:first-child{text-align:left}th{font-size:13px;color:#567}td button{padding:4px 10px}section{overflow:auto}#chart{min-width:630px}#note{background:#edf7f5;padding:11px;color:#16564c;border-radius:7px}.accent{color:#bb5515}@media(max-width:740px){.grid{grid-template-columns:1fr 1fr}article{padding:12px}strong{font-size:21px}}
-</style>
-<header><b>◈ PetroView</b><span>VOLVE &nbsp; / &nbsp; NORTH SEA</span></header>
-<main><div class=row><div><h1>Production history</h1><p id=dates></p></div><label>Field or well &nbsp;<select id=well></select></label></div>
-<div id=cards class=grid></div>
-<section><div class=row><h2>Monthly production</h2><select id=metric aria-label="Chart metric"><option value=4>Oil (bbl/day)</option><option value=5>Water cut (%)</option><option value=2>Gas (million Sm³)</option></select></div><div id=chart></div></section>
-<section><div class=row><h2>One month ahead</h2><select id=model aria-label="Forecast model"><option value=2>Random forest</option><option value=3>Last month</option><option value=4>Exponential decline</option></select></div>
-<p id=note></p><div id=back></div><button id=download>Save forecast comparison</button></section>
-<section><h2>Oil production by well</h2><p>Select a producer to see its recorded history. Water cut uses total produced liquids.</p><table><thead><tr><th>Producer</th><th>Oil (million bbl)</th><th>Share</th><th>Water cut</th><th>Reported months</th></tr></thead><tbody id=ranking></tbody></table></section>
-<p>Equinor Volve field data, 2008–2016. September 2016 includes shutdown. Forecasts are historical tests. Blank water cuts mean zero liquid volume. <a href="https://www.equinor.com/energy/volve-data-sharing">Data source</a></p></main>
-<script>
-const data=__DATA__, $=id=>document.getElementById(id),well=$('well'),metric=$('metric'),model=$('model'),fmt=v=>Math.round(v).toLocaleString('en-US');
-const sum=(a,i)=>a.history.reduce((n,r)=>n+r[i],0),cut=a=>(100*sum(a,3)/(sum(a,1)+sum(a,3))).toFixed(1)+'%';
-function plot(rows,idx,extra){
- let top=Math.max(1,...rows.flatMap(r=>[r[idx],extra?r[extra]:0]))*1.06;
- let X=i=>rows.length===1?502:83+i*838/(rows.length-1),Y=v=>228-v*205/top;
- let s='<svg viewBox="0 0 1000 268" style="min-width:580px" fill="#536975" font-size="14">';
- for(let i=0;i<=4;i++){let v=top*i/4;s+='<path stroke="#dce6ea" d="M83 '+Y(v)+'H928"/><text x="72" text-anchor="end" y="'+(Y(v)+5)+'">'+(top>100?fmt(v):v.toFixed(1))+'</text>'}
- for(let i=0;i<rows.length;i+=Math.ceil(rows.length/7))s+='<text x="'+X(i)+'" text-anchor="middle" y="255">'+rows[i][0]+'</text>';
- for(let j of extra?[idx,extra]:[idx]){
- let c=j===extra?'#c15a15':'#00766c',path='',dots='',on=false;
- rows.forEach((r,i)=>{if(r[j]==null){on=false;return}
- path+=(on?'L':'M')+X(i)+' '+Y(r[j]);on=true;
- dots+='<circle fill="'+c+'" cx="'+X(i)+'" cy="'+Y(r[j])+'" r="3"><title>'+r[0]+' • '+r[j].toFixed(2)+'</title></circle>'});
- s+='<path fill="none" stroke="'+c+'" stroke-width="2.4" d="'+path+'"/>'+dots}
- return s+'</svg>'
-}
-function draw(){
- let a=data[well.value],h=a.history,t=a.test,j=+model.value;
- $('dates').textContent=h[0][0]+' to '+h.at(-1)[0]+' • '+h.length+' reported months';
- $('cards').innerHTML=['Oil · million bbl','Gas · million Sm³','Water · million Sm³','Water cut'].map((k,i)=>'<article>'+k+'<strong>'+[(sum(a,1)*6.28981077/1e6).toFixed(2),(sum(a,2)/1e6).toFixed(2),(sum(a,3)/1e6).toFixed(2),cut(a)][i]+'</strong></article>').join('');
- $('chart').innerHTML=plot(h.map(r=>[r[0],r[1],r[2]/1e6,r[3],r[4],r[5]==null?null:r[5]*100]),+metric.value);
- $('download').hidden=model.disabled=!t.length;
- $('back').innerHTML=t.length?plot(t,1,j):'';
- $('note').innerHTML=t.length?'<b style="color:#00766c">Actual</b> and <b class=accent>predicted</b> oil • '+t.length+' test months • Mean absolute error in bbl/day<br>'+['Random forest','Last month','Decline'].map((k,i)=>k+' '+fmt(t.reduce((v,r)=>v+Math.abs(r[1]-r[i+2]),0)/t.length)).join(' &nbsp; / &nbsp; '):'Insufficient contiguous history for this test. Select Volve or a longer-producing well.';
- $('download').onclick=()=>{let link=document.createElement('a');link.href=URL.createObjectURL(new Blob(['month,actual,forest,flat,decline\n'+t.map(r=>r.join(',')).join('\n')]));link.download='Volve-test.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)}
-}
-Object.keys(data).forEach(k=>well.add(new Option(k,k)));
-for(let [k,a] of Object.entries(data).slice(1).sort((x,y)=>sum(y[1],1)-sum(x[1],1))){
- $('ranking').innerHTML+='<tr><td><button onclick="well.value=this.textContent;draw();window.scrollTo(0,0)">'+k+'</button></td><td>'+(sum(a,1)*6.28981077/1e6).toFixed(2)+'</td><td>'+(100*sum(a,1)/sum(data.Volve,1)).toFixed(1)+'%</td><td>'+cut(a)+'</td><td>'+a.history.length+'</td></tr>'}
-well.onchange=metric.onchange=model.onchange=draw;draw()
-</script></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PetroView | Volve production study</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #122e40;
+        background: #f2f5f6;
+        font:
+          15px/1.45 Inter,
+          Arial,
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      header {
+        background: #0b283a;
+        color: white;
+      }
+      .wrap {
+        width: min(1190px, 93%);
+        margin: auto;
+      }
+      .flex,
+      nav,
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .flex {
+        justify-content: space-between;
+      }
+      .brand {
+        font-weight: 700;
+        font-size: 24px;
+        letter-spacing: -1px;
+      }
+      header .wrap {
+        padding: 17px 0;
+      }
+      header a {
+        color: #d3e7ee;
+        font-size: 14px;
+        text-decoration: none;
+      }
+      header a:hover {
+        text-decoration: underline;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(29px, 3vw, 40px);
+        letter-spacing: -1.4px;
+        line-height: 1.25;
+      }
+      h2 {
+        font-size: 20px;
+        letter-spacing: -0.55px;
+      }
+      h3 {
+        font-size: 16px;
+      }
+      p,
+      small {
+        color: #526b79;
+      }
+      small {
+        font-size: 13px;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      button,
+      select {
+        background: white;
+        border: 1px solid #cbd7db;
+        border-radius: 7px;
+        padding: 9px 13px;
+        font-weight: 600;
+        font-size: 14px;
+      }
+      button:hover,
+      button.active {
+        background: #e3f4f0;
+        color: #006653;
+      }
+      select {
+        padding-right: 22px;
+      }
+      button.primary {
+        background: #006e60;
+        color: white;
+        border-color: #006e60;
+      }
+      button.primary:hover {
+        background: #00564c;
+      }
+      .top {
+        padding: 27px 0 16px;
+      }
+      .eyebrow {
+        font: 600 12px monospace;
+        color: #007568;
+        letter-spacing: 1.4px;
+        text-transform: uppercase;
+        margin-bottom: 6px;
+      }
+      nav {
+        gap: 26px;
+        border-bottom: 1px solid #cfdadd;
+        margin-bottom: 18px;
+      }
+      nav button {
+        border: 0;
+        border-bottom: 3px solid transparent;
+        background: none;
+        padding: 11px 0;
+        border-radius: 0;
+        color: #536a77;
+        font-size: 15px;
+      }
+      nav .active {
+        background: none;
+        border-color: #00766a;
+      }
+      .grid,
+      .split {
+        display: grid;
+        gap: 16px;
+        margin-bottom: 16px;
+      }
+      .grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .split {
+        grid-template-columns: minmax(0, 2.16fr) minmax(310px, 1fr);
+      }
+      article,
+      .card {
+        background: white;
+        border: 1px solid #dae3e5;
+        border-radius: 12px;
+        padding: 21px;
+        min-width: 0;
+      }
+      article {
+        padding: 17px 19px;
+        position: relative;
+      }
+      article strong {
+        font-size: 30px;
+        letter-spacing: -1px;
+        display: block;
+        margin: 2px 0;
+      }
+      article svg {
+        position: absolute;
+        right: 15px;
+        bottom: 18px;
+        width: 30%;
+        height: 36px;
+      }
+      article p {
+        font-weight: 600;
+        font-size: 14px;
+      }
+      .plot {
+        position: relative;
+        margin: 17px 0 8px;
+      }
+      .plot svg {
+        width: 100%;
+        display: block;
+        overflow: visible;
+      }
+      .tip {
+        position: absolute;
+        pointer-events: none;
+        background: #102e3e;
+        color: white;
+        padding: 8px 12px;
+        border-radius: 6px;
+        top: 6px;
+        font-size: 13px;
+        max-width: 205px;
+      }
+      .line {
+        font-size: 13px;
+        color: #425a6b;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin-top: 10px;
+        flex-wrap: wrap;
+      }
+      .dot {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #00796c;
+      }
+      .orange {
+        background: #ce6024;
+      }
+      .range {
+        background: #c4dcf2;
+        width: 18px;
+        border-radius: 2px;
+      }
+      .bar {
+        height: 6px;
+        border-radius: 5px;
+        background: #edf1f3;
+        overflow: hidden;
+        margin-top: 6px;
+      }
+      .bar i {
+        display: block;
+        background: #078474;
+        height: 100%;
+        border-radius: 5px;
+      }
+      .well {
+        border: 0;
+        width: 100%;
+        padding: 7px 4px 9px;
+        text-align: left;
+      }
+      .well:first-of-type {
+        margin-top: 10px;
+      }
+      .well span {
+        font-size: 14px;
+      }
+      .well b {
+        font-weight: 500;
+        color: #456171;
+      }
+      .note {
+        background: #e6f3f1;
+        padding: 14px 17px;
+        color: #184f4c;
+        border-left: 3px solid #008978;
+        border-radius: 4px;
+        margin-top: 14px;
+      }
+      .note p {
+        color: inherit;
+      }
+      .card > p {
+        margin: 6px 0;
+      }
+      .scroll {
+        overflow: auto;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        text-align: right;
+        font-size: 14px;
+      }
+      th,
+      td {
+        padding: 10px 9px;
+        white-space: nowrap;
+        border-bottom: 1px solid #e3eaed;
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+      }
+      th {
+        font-size: 13px;
+        color: #516976;
+      }
+      tr.active {
+        background: #e7f5f2;
+      }
+      td button {
+        padding: 3px 6px;
+      }
+      footer {
+        padding: 25px 0 40px;
+        color: #536b79;
+        font-size: 13px;
+      }
+      a {
+        color: #00695e;
+      }
+      .question {
+        margin: 18px 0 8px;
+      }
+      details {
+        margin: 17px 0;
+      }
+      summary {
+        font-weight: 600;
+        cursor: pointer;
+      }
+      input {
+        padding: 7px;
+        width: 104px;
+        border: 1px solid #bdced4;
+        border-radius: 6px;
+      }
+      label {
+        font-size: 14px;
+      }
+      .controls {
+        margin: 14px 0;
+      }
+      .controls label {
+        display: grid;
+        gap: 5px;
+      }
+      button:focus-visible,
+      select:focus-visible {
+        outline: 3px solid #e09e34;
+      }
+      #content {
+        min-height: 365px;
+      }
+      @media (max-width: 900px) {
+        .grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .split {
+          grid-template-columns: 1fr;
+        }
+        .top {
+          gap: 18px;
+        }
+        .grid,
+        .split {
+          gap: 10px;
+        }
+        nav {
+          gap: 17px;
+        }
+        .card {
+          padding: 16px;
+        }
+      }
+      @media (max-width: 600px) {
+        article {
+          padding: 12px;
+        }
+        article svg {
+          display: none;
+        }
+        article strong {
+          font-size: 24px;
+        }
+        article p {
+          font-size: 13px;
+        }
+        nav {
+          gap: 0;
+          justify-content: space-between;
+        }
+        nav button {
+          font-size: 13px;
+        }
+        .brand {
+          font-size: 21px;
+        }
+        header a {
+          font-size: 12px;
+        }
+        header .flex {
+          gap: 8px;
+        }
+        .top .flex {
+          gap: 6px;
+        }
+        button,
+        select {
+          font-size: 13px;
+          padding: 9px;
+        }
+        .card h2 {
+          font-size: 18px;
+        }
+        .wrap {
+          width: 94%;
+        }
+        body {
+          font-size: 14px;
+        }
+        .top {
+          padding: 18px 0 11px;
+        }
+        .tip {
+          font-size: 12px;
+        }
+        .controls {
+          justify-content: start;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap flex">
+        <div class="brand">
+          <svg
+            width="37"
+            height="32"
+            viewBox="0 0 37 32"
+            fill="none"
+            stroke-width="3.5"
+            stroke-linecap="round"
+          >
+            <path d="M2 11Q13 -2 23 7T35 5" stroke="#68d9c8" />
+            <path d="M2 19Q13 6 23 15T35 13" stroke="#a5ede1" />
+            <path d="M2 27Q13 14 23 23T35 21" stroke="#fff" /></svg
+          >PetroView
+        </div>
+        <div class="flex">
+          <a href="https://www.equinor.com/energy/volve-data-sharing"
+            >Data source ↗</a
+          ><a href="https://github.com/athasfin/PetroView">GitHub ↗</a>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="flex top">
+        <div>
+          <div class="eyebrow">Norway / North Sea</div>
+          <h1>Volve field review</h1>
+          <p id="dates"></p>
+        </div>
+        <div class="flex">
+          <select id="well" aria-label="Field or producer"></select
+          ><button class="primary" id="export">Export CSV ↓</button>
+        </div>
+      </div>
+      <nav aria-label="Analysis">
+        <button>Production</button><button>Forecasts</button
+        ><button>Events</button><button>Economics</button>
+      </nav>
+      <div id="content"></div>
+      <footer class="flex">
+        <span
+          >Thasfin Ahmed &nbsp; / &nbsp; Petroleum &amp; Mining Engineering,
+          SUST</span
+        ><a href="https://github.com/athasfin/PetroView#methodology"
+          >Methods &amp; limitations ↗</a
+        >
+      </footer>
+    </main>
+    <script>
+      const data = __DATA__;
+      const $ = (id) => document.getElementById(id),
+        field = data.Volve,
+        names = Object.keys(data),
+        W = $("well"),
+        fmt = (x, n = 0) =>
+          x == null
+            ? "—"
+            : x.toLocaleString("en-US", {
+                maximumFractionDigits: n,
+                minimumFractionDigits: n,
+              }),
+        avg = (v) => v.reduce((x, y) => x + y, 0) / v.length,
+        total = (a, i) => a.history.reduce((x, r) => x + r[i], 0),
+        wc = (a) => (100 * total(a, 3)) / (total(a, 1) + total(a, 3)),
+        short = (k) => k.replace("15/9-", ""),
+        bbl = 6.28981077;
+      const models = [
+        "Random forest",
+        "Last month",
+        "Log trend",
+        "Exponential",
+        "Hyperbolic",
+        "Harmonic",
+      ];
+      let tab = 0,
+        metric = 4,
+        model = 3,
+        series = field,
+        exportRows = [],
+        prices = [65, 150, 12, 3];
+      names.forEach((k) =>
+        W.add(new Option(k === "Volve" ? "All producers" : k, k)),
+      );
+      function cards(items) {
+        return (
+          '<div class="grid">' +
+          items
+            .map(([title, value, unit, arr]) => {
+              let spark = "";
+              if (arr) {
+                let max = Math.max(...arr),
+                  points = arr
+                    .map((v, i) =>
+                      [
+                        (i * 80) / (arr.length - 1),
+                        32 - (30 * v) / (max || 1),
+                      ].join(","),
+                    )
+                    .join(" ");
+                spark =
+                  '<svg aria-hidden="true" viewBox="0 0 80 36"><polygon fill="#e0f4ed" points="0,34 ' +
+                  points +
+                  ' 80,34"/><polyline fill="none" stroke="#008575" stroke-width="1.6" points="' +
+                  points +
+                  '"/></svg>';
+              }
+              return (
+                "<article><p>" +
+                title +
+                "</p><strong>" +
+                value +
+                "</strong><small>" +
+                unit +
+                "</small>" +
+                spark +
+                "</article>"
+              );
+            })
+            .join("") +
+          "</div>"
+        );
+      }
+      function table(headers, rows) {
+        return (
+          '<div class="scroll"><table><thead><tr>' +
+          headers.map((h) => "<th>" + h + "</th>").join("") +
+          "</tr></thead><tbody>" +
+          rows
+            .map(
+              (row) =>
+                "<tr>" +
+                row.map((x) => "<td>" + x + "</td>").join("") +
+                "</tr>",
+            )
+            .join("") +
+          "</tbody></table></div>"
+        );
+      }
+      function plot(rows, labels, band = false, markers = []) {
+        let box = $("plot"),
+          width = Math.max(260, box.clientWidth),
+          height = width < 480 ? 215 : 266,
+          left = width < 480 ? 47 : 61,
+          end = width - 19,
+          base = height - 31;
+        let top = Math.max(1, ...rows.flatMap((r) => r.slice(1))) * 1.06,
+          step = Math.pow(10, Math.floor(Math.log10(top)) - 1);
+        top = Math.ceil(top / step) * step;
+        let X = (i) =>
+            rows.length === 1
+              ? (left + end) / 2
+              : left + (i * (end - left)) / (rows.length - 1),
+          Y = (y) => base - ((base - 10) * y) / top;
+        let s =
+          '<svg role="img" aria-label="' +
+          labels.join(" and ") +
+          '" viewBox="0 0 ' +
+          width +
+          " " +
+          height +
+          '" font-size="12" fill="#547080">';
+        for (let i = 0; i <= 4; i++) {
+          let v = (top * i) / 4;
+          s +=
+            '<path d="M' +
+            left +
+            " " +
+            Y(v) +
+            "H" +
+            end +
+            '" stroke="#e4eaed"/><text x="' +
+            (left - 8) +
+            '" y="' +
+            (Y(v) + 4) +
+            '" text-anchor="end">' +
+            (v >= 1000 ? fmt(v / 1000, 1) + "k" : fmt(v, top < 20 ? 1 : 0)) +
+            "</text>";
+        }
+        for (
+          let i = 0;
+          i < rows.length;
+          i += Math.ceil(rows.length / (width < 480 ? 4 : 7))
+        )
+          s +=
+            '<text x="' +
+            X(i) +
+            '" y="' +
+            (height - 6) +
+            '" text-anchor="middle">' +
+            rows[i][0].slice(0, 4) +
+            "/" +
+            rows[i][0].slice(5) +
+            "</text>";
+        if (band) {
+          let pts = rows
+            .map((r, i) => X(i) + "," + Y(r[3]))
+            .concat(rows.map((r, i) => X(i) + "," + Y(r[4])).reverse());
+          s += '<polygon fill="#dceaf7" points="' + pts.join(" ") + '"/>';
+        }
+        labels.forEach((name, j) => {
+          let d = "",
+            on = false,
+            c = j ? "#cf5c1d" : "#007b6e";
+          rows.forEach((r, i) => {
+            if (r[j + 1] == null) {
+              on = false;
+              return;
+            }
+            d += (on ? "L" : "M") + X(i) + " " + Y(r[j + 1]);
+            on = true;
+          });
+          if (labels.length === 1 && rows.every((r) => r[1] != null))
+            s +=
+              '<defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#50bba3" stop-opacity=".4"/><stop offset="1" stop-color="#e2f6ef" stop-opacity=".3"/></linearGradient></defs><path d="' +
+              d +
+              "L" +
+              end +
+              " " +
+              base +
+              "H" +
+              left +
+              'Z" fill="url(#fade)"/>';
+          s +=
+            '<path d="' +
+            d +
+            '" fill="none" stroke="' +
+            c +
+            '" stroke-width="2.4" stroke-linejoin="round" ' +
+            (j ? 'stroke-dasharray="6 3"' : "") +
+            "/>";
+          rows.forEach((r, i) => {
+            if (
+              r[j + 1] != null &&
+              (rows.length < 12 || markers.includes(r[0]))
+            )
+              s +=
+                '<circle cx="' +
+                X(i) +
+                '" cy="' +
+                Y(r[j + 1]) +
+                '" r="4" stroke="white" fill="' +
+                (markers.includes(r[0]) ? "#d46620" : c) +
+                '"/>';
+          });
+        });
+        box.innerHTML =
+          s +
+          '<path id="cursor" stroke="#5b717a" stroke-dasharray="4 4"/></svg><div hidden class="tip" id="tip"></div>';
+        box.onpointermove = box.onpointerdown = (e) => {
+          let i = Math.max(
+              0,
+              Math.min(
+                rows.length - 1,
+                Math.round(
+                  ((e.clientX - box.getBoundingClientRect().left - left) *
+                    (rows.length - 1)) /
+                    (end - left),
+                ),
+              ),
+            ),
+            r = rows[i];
+          $("cursor").setAttribute("d", "M" + X(i) + " 10V" + base);
+          $("tip").hidden = false;
+          $("tip").style.left =
+            Math.max(0, X(i) > width / 2 ? X(i) - 195 : X(i) + 4) + "px";
+          $("tip").innerHTML =
+            "<b>" +
+            r[0] +
+            "</b><br>" +
+            labels.map((l, j) => l + " " + fmt(r[j + 1], 1)).join("<br>") +
+            (band
+              ? "<br>P10 " +
+                fmt(r[3]) +
+                "<br>P90 " +
+                fmt(r[4]) +
+                "<br>P50 " +
+                fmt(series.test[i][9])
+              : "");
+        };
+        box.onpointerleave = () => {
+          $("tip").hidden = true;
+          $("cursor").setAttribute("d", "");
+        };
+      }
+      const wells = names
+        .slice(1)
+        .sort((a, b) => total(data[b], 1) - total(data[a], 1));
+      const insight = {
+        Volve:
+          "F-12 and F-14 delivered 84.9% of recorded field oil. In December 2014, F-12 and F-15 D both reported zero hours on stream. Check uptime before interpreting the field drop as reservoir decline.",
+        "15/9-F-1 C":
+          "Only one month qualified for the forecast test. A single error cannot establish model reliability.",
+        "15/9-F-11":
+          "In December 2014 this well still reported 734 hours on stream despite a sharp oil decline. Inspect operating constraints and fluid mix before attributing the drop to downtime.",
+        "15/9-F-12":
+          "December 2014 had zero hours on stream. January 2015 recorded 716 hours and 5,217 bbl/day. The rebound follows a return to production.",
+        "15/9-F-14":
+          "This well contributed 39.3% of field oil, yet produced more water than oil by volume. Compare its water handling cost with F-12 in Economics.",
+        "15/9-F-15 D":
+          "Oil fell to zero in December 2014 and resumed in January 2015. Including that zero in a continuous decline fit would distort the trend.",
+        "15/9-F-5":
+          "Only six months are available. The short record supports a production summary but cannot support this rolling forecast test.",
+      };
+      function produce(a) {
+        const h = a.history,
+          peak = h.reduce((b, r) => (r[4] > b[4] ? r : b));
+        const metrics = {
+          4: "Oil · bbl/day",
+          5: "Water cut · %",
+          2: "Gas · million Sm³",
+          3: "Water · Sm³/month",
+        };
+        if (a.hours) metrics[6] = "On stream · hours";
+        else if (metric === 6) metric = 4;
+        exportRows = [
+          [
+            "month",
+            "oil_sm3",
+            "gas_sm3",
+            "water_sm3",
+            "oil_bpd",
+            "water_cut_fraction",
+            ...(a.hours ? ["hours"] : []),
+          ],
+          ...h.map((r, i) => (a.hours ? [...r, a.hours[i]] : r)),
+        ];
+        $("content").innerHTML =
+          cards([
+            [
+              "Oil produced",
+              fmt((total(a, 1) * bbl) / 1e6, 2),
+              "million bbl",
+              h.map((r) => r[4]),
+            ],
+            [
+              "Gas produced",
+              fmt(total(a, 2) / 1e6, 2),
+              "million Sm³",
+              h.map((r) => r[2]),
+            ],
+            [
+              "Water produced",
+              fmt(total(a, 3) / 1e6, 2),
+              "million Sm³",
+              h.map((r) => r[3]),
+            ],
+            [
+              "Water cut",
+              fmt(wc(a), 1) + "%",
+              "cumulative",
+              h.filter((r) => r[5] != null).map((r) => r[5]),
+            ],
+          ]) +
+          `<div class="split"><section class="card"><div class="flex"><h2>Production history</h2><select id="metric" aria-label="Production metric">${[
+            4, 5, 2, 3, 6,
+          ]
+            .filter((k) => metrics[k])
+            .map((k) => '<option value="' + k + '">' + metrics[k] + "</option>")
+            .join("")}</select></div>
+<div class="line"><i class="dot"></i> ${W.value} &nbsp; / &nbsp; ${h.length} monthly records ${metric === 4 ? '<i class="dot orange"></i> Flagged change' : ""}</div>
+<div class="plot" id="plot"></div><small>${metric === 4 ? "Peak oil rate was " + fmt(peak[4]) + " bbl/day in " + peak[0] + "." : metric === 5 ? "Gaps indicate months with zero liquid production." : "Monthly totals from the Volve workbook."} Hover or tap for values.</small></section>
+<section class="card"><h2>Oil share by producer</h2><p>Share of field oil over the full history</p>
+${wells
+  .map((k) => {
+    let share = (100 * total(data[k], 1)) / total(field, 1);
+    return (
+      '<button class="well ' +
+      (W.value === k ? "active" : "") +
+      '" data-well="' +
+      k +
+      '"><span class="flex">' +
+      short(k) +
+      "<b>" +
+      fmt(share, 1) +
+      '%</b></span><div class="bar"><i style="width:' +
+      share +
+      '%"></i></div></button>'
+    );
+  })
+  .join("")}
+<small>Select a producer to inspect its history.</small></section></div>
+<section class="card"><div class="eyebrow">Engineering note</div><h2>${W.value === "Volve" ? "Two wells dominate the field history" : W.value}</h2><p>${insight[W.value]}</p></section>`;
+        $("metric").value = metric;
+        $("metric").onchange = (e) => {
+          metric = +e.target.value;
+          draw();
+        };
+        document.querySelectorAll(".well").forEach(
+          (btn) =>
+            (btn.onclick = () => {
+              W.value = btn.dataset.well;
+              draw();
+            }),
+        );
+        plot(
+          h.map((r, i) => [
+            r[0],
+            metric === 6
+              ? a.hours[i]
+              : metric === 5
+                ? r[5] == null
+                  ? null
+                  : r[5] * 100
+                : metric === 2
+                  ? r[2] / 1e6
+                  : r[metric],
+          ]),
+          [metrics[metric]],
+          false,
+          metric === 4 ? a.events.map((e) => e[0]) : [],
+        );
+      }
+      function forecasts(a) {
+        let t = a.test;
+        if (!t.length) {
+          $("content").innerHTML =
+            '<section class="card"><h2>Insufficient production history</h2><p>F-5 has six monthly records. The first forecast requires 24 months of history and one test month. Select another producer or All producers.</p></section>';
+          return;
+        }
+        exportRows = [
+          [
+            "month",
+            "actual",
+            "forest",
+            "flat",
+            "log_trend",
+            "exponential",
+            "hyperbolic",
+            "harmonic",
+            "p10",
+            "p50",
+            "p90",
+            "arps_fallback",
+            "training_min",
+            "training_max",
+          ],
+          ...t,
+        ];
+        const mae = (j) => avg(t.map((r) => Math.abs(r[j] - r[1]))),
+          rank = models
+            .map((m, i) => [m, mae(i + 2), i + 2])
+            .sort((a, b) => a[1] - b[1]),
+          covered = t.filter((r) => r[1] >= r[8] && r[1] <= r[10]).length,
+          fb = t.filter((r) => r[11]).length;
+        $("content").innerHTML =
+          cards([
+            ["Test months", t.length, t[0][0] + " to " + t.at(-1)[0]],
+            ["Mean absolute error", fmt(mae(model)), "bbl/day"],
+            [
+              "Mean bias",
+              fmt(avg(t.map((r) => r[model] - r[1]))),
+              "forecast − actual",
+            ],
+            [
+              "P10–P90 coverage",
+              fmt((100 * covered) / t.length, 1) + "%",
+              covered + " of " + t.length + " observed",
+            ],
+          ]) +
+          `<div class="split"><section class="card"><div class="flex"><h2>One month ahead</h2><select id="model" aria-label="Forecast model">${models.map((m, i) => '<option value="' + (i + 2) + '">' + m + "</option>").join("")}</select></div><div class="line"><i class="dot"></i> Actual <i class="dot orange"></i> ${models[model - 2]} <i class="range"></i> Historical P10–P90 &nbsp; / &nbsp; bbl/day</div><div id="plot" class="plot"></div><small>Blue shading uses past monthly changes independently of the selected model. Hover or tap for the median and bounds.</small></section>
+<section class="card"><h2>Forecast comparison</h2><p>Mean absolute error in bbl/day</p>${rank.map(([m, v, j]) => '<button class="well ' + (model === j ? "active" : "") + '" data-index="' + j + '"><span class="flex">' + m + "<b>" + fmt(v, 1) + '</b></span><div class="bar"><i style="width:' + (100 * v) / rank.at(-1)[1] + '%"></i></div></button>').join("")}<small>Shorter bars mean smaller errors.</small></section></div>
+<section class="card"><h2>${t.length < 18 ? "Small sample" : W.value === "Volve" ? "Why did the forest miss the downturns?" : "How to read this test"}</h2><p>${W.value === "Volve" ? "In eight months, the actual rate fell below every training target. A random forest averages past targets and could not predict that low. These months account for 92% of its extra absolute error versus repeating the last rate." : insight[W.value]}</p><p>Arps forecasts used the previous rate in ${fb} of ${t.length} tests because the six-month fitting window contained a zero.</p>
+<details><summary>Method and interpretation</summary>Each test uses only prior months. Exponential, hyperbolic and harmonic fits use fixed b of 0, 0.5 and 1. P10, P50 and P90 are ascending statistical percentiles of the last 24 rate changes or fewer, added to the last rate with a floor of zero. These are historical estimates, not reserves categories. Target central coverage is 80%.</details></section>`;
+        $("model").value = model;
+        $("model").onchange = (e) => {
+          model = +e.target.value;
+          draw();
+        };
+        document.querySelectorAll(".well").forEach(
+          (b) =>
+            (b.onclick = () => {
+              model = +b.dataset.index;
+              draw();
+            }),
+        );
+        plot(
+          t.map((r) => [r[0], r[1], r[model], r[8], r[10]]),
+          ["Actual", models[model - 2]],
+          true,
+        );
+      }
+      function events(a) {
+        let rows = a.events
+          .map((r) => [
+            r[0],
+            r[1],
+            r[2],
+            r[2] - r[1],
+            r[3],
+            a.hours?.[a.history.findIndex((h) => h[0] === r[0])] ?? null,
+          ])
+          .sort((a, b) => Math.abs(b[4]) - Math.abs(a[4]));
+        exportRows = [
+          [
+            "month",
+            "previous_bpd",
+            "current_bpd",
+            "change_bpd",
+            "robust_score",
+            "hours",
+          ],
+          ...rows,
+        ];
+        $("content").innerHTML =
+          `<section class="card"><div class="eyebrow">Rate surveillance / ${W.value}</div><h2>${rows.length} flagged monthly changes</h2><p>Rate changes are compared with the median change over up to 12 prior months. A score of ±3 or more triggers review. A flag alone does not establish a cause.</p>
+<div class="note">${insight[W.value]}</div>
+<h3 class="question">Largest deviations first</h3>${
+            rows.length
+              ? table(
+                  [
+                    "Month",
+                    "Prior bbl/d",
+                    "Actual bbl/d",
+                    "Change bbl/d",
+                    "Score",
+                    ...(a.hours ? ["Hours on stream"] : []),
+                  ],
+                  rows.map((r) => [
+                    r[0],
+                    fmt(r[1]),
+                    fmt(r[2]),
+                    fmt(r[3]),
+                    fmt(r[4], 2),
+                    ...(a.hours ? [fmt(r[5], 1)] : []),
+                  ]),
+                )
+              : "No eligible deviations. Screening requires at least seven prior months and six positive rates."
+          }
+<details><summary>How to investigate</summary>Compare on-stream hours, choke settings, pressure and water cut with adjacent months. Cross-check simultaneous changes in other wells before interpreting a reservoir effect. The scale uses 1.4826 times the median absolute deviation with a floor of 5% of the recent median rate or 1 bbl/day, whichever is higher.</details></section>`;
+      }
+      function economics(a) {
+        $("content").innerHTML =
+          `<section class="card"><div class="flex"><h2>Operating margin scenario</h2><button id="reset">Reset assumptions</button></div><p>Illustrative USD prices and costs applied to recorded volumes. No historical sales prices are assumed to be known.</p><div class="flex controls">${["Oil price / bbl", "Gas price / 1,000 Sm³", "Oil cost / bbl", "Water cost / bbl"].map((l, i) => "<label>" + l + '<input type="number" min="0" max="100000" step="any" value="' + prices[i] + '"></label>').join("")}</div><div id="result" aria-live="polite"></div><p>All produced gas is valued as sold. Excludes fixed costs, capital, tax, transport and decommissioning. Partial opening and closing years use reported volumes only.</p></section>`;
+        function calc() {
+          const inputs = [...document.querySelectorAll("input")];
+          if (inputs.some((e) => e.value === "" || !e.validity.valid)) {
+            exportRows = [];
+            $("export").disabled = true;
+            $("result").textContent =
+              "Enter all four assumptions between 0 and 100,000.";
+            return;
+          }
+          $("export").disabled = false;
+          prices = inputs.map((e) => +e.value);
+          const [o, g, c, w] = prices,
+            annual = {};
+          for (let r of a.history) {
+            let yr = r[0].slice(0, 4),
+              x = (annual[yr] ??= [0, 0, 0, 0]);
+            x[0] += r[1] * bbl * o;
+            x[1] += (r[2] * g) / 1000;
+            x[2] += r[1] * bbl * c;
+            x[3] += r[3] * bbl * w;
+          }
+          let sum = Object.values(annual).reduce(
+              (a, b) => b.map((v, i) => v + a[i]),
+              [0, 0, 0, 0],
+            ),
+            margin = (x) => x[0] + x[1] - x[2] - x[3];
+          exportRows = [
+            [
+              "year",
+              "oil_usd",
+              "gas_usd",
+              "oil_cost_usd",
+              "water_cost_usd",
+              "margin_usd",
+              "oil_price",
+              "gas_price",
+              "oil_cost",
+              "water_cost",
+            ],
+            ...Object.entries(annual).map(([yr, x]) => [
+              yr,
+              ...x,
+              margin(x),
+              ...prices,
+            ]),
+          ];
+          $("result").innerHTML =
+            '<div class="note"><h2>$' +
+            fmt(margin(sum) / 1e6, 2) +
+            " million operating margin</h2>Each $1/bbl increase in water handling cost reduces the margin by $" +
+            fmt((total(a, 3) * bbl) / 1e6, 2) +
+            ' million over this history.</div><h3 class="question">Annual results in USD millions</h3>' +
+            table(
+              [
+                "Year",
+                "Oil sales",
+                "Gas sales",
+                "Oil costs",
+                "Water costs",
+                "Margin",
+              ],
+              exportRows
+                .slice(1)
+                .map((r) => [
+                  r[0],
+                  ...r.slice(1, 6).map((v) => fmt(v / 1e6, 2)),
+                ]),
+            );
+        }
+        document.querySelectorAll("input").forEach((e) => (e.oninput = calc));
+        $("reset").onclick = () => {
+          prices = [65, 150, 12, 3];
+          draw();
+        };
+        calc();
+      }
+      function draw() {
+        series = data[W.value];
+        let h = series.history;
+        $("dates").textContent =
+          W.value +
+          "   /   " +
+          h[0][0] +
+          " to " +
+          h.at(-1)[0] +
+          "   /   Historical data";
+        document.querySelectorAll("nav button").forEach((b, i) => {
+          b.classList.toggle("active", tab === i);
+          b.setAttribute("aria-pressed", tab === i);
+        });
+        exportRows = [];
+        [produce, forecasts, events, economics][tab](series);
+        $("export").disabled = !exportRows.length;
+      }
+      document.querySelectorAll("nav button").forEach(
+        (b, i) =>
+          (b.onclick = () => {
+            tab = i;
+            draw();
+          }),
+      );
+      W.onchange = draw;
+      $("export").onclick = () => {
+        let a = document.createElement("a");
+        a.download =
+          W.value.replaceAll("/", "_") +
+          "-" +
+          ["production", "forecast", "events", "economics"][tab] +
+          ".csv";
+        a.href = URL.createObjectURL(
+          new Blob([exportRows.map((r) => r.join(",")).join("\n")], {
+            type: "text/csv",
+          }),
+        );
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      };
+      let oldWidth = innerWidth;
+      window.onresize = () => {
+        if (innerWidth !== oldWidth && tab < 2) draw();
+        oldWidth = innerWidth;
+      };
+      draw();
+    </script>
+  </body>
+</html>

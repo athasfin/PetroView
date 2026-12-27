@@ -83,11 +83,11 @@
                       "Entity": "Tests"
                     }
                   },
-                  "Property": "Decline model"
+                  "Property": "Log trend"
                 }
               },
-              "queryRef": "Tests.Decline model",
-              "nativeQueryRef": "Decline model"
+              "queryRef": "Tests.Log trend",
+              "nativeQueryRef": "Log trend"
             }
           ]
         }

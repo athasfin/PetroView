@@ -79,11 +79,95 @@
                       "Entity": "Tests"
                     }
                   },
-                  "Property": "Decline model"
+                  "Property": "Log trend"
                 }
               },
-              "queryRef": "Tests.Decline model",
-              "nativeQueryRef": "Decline model"
+              "queryRef": "Tests.Log trend",
+              "nativeQueryRef": "Log trend"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Tests"
+                    }
+                  },
+                  "Property": "Arps exponential"
+                }
+              },
+              "queryRef": "Tests.Arps exponential",
+              "nativeQueryRef": "Arps exponential"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Tests"
+                    }
+                  },
+                  "Property": "Arps hyperbolic"
+                }
+              },
+              "queryRef": "Tests.Arps hyperbolic",
+              "nativeQueryRef": "Arps hyperbolic"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Tests"
+                    }
+                  },
+                  "Property": "Arps harmonic"
+                }
+              },
+              "queryRef": "Tests.Arps harmonic",
+              "nativeQueryRef": "Arps harmonic"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Tests"
+                    }
+                  },
+                  "Property": "Lower P10"
+                }
+              },
+              "queryRef": "Tests.Lower P10",
+              "nativeQueryRef": "Lower P10"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Tests"
+                    }
+                  },
+                  "Property": "Median P50"
+                }
+              },
+              "queryRef": "Tests.Median P50",
+              "nativeQueryRef": "Median P50"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Tests"
+                    }
+                  },
+                  "Property": "Upper P90"
+                }
+              },
+              "queryRef": "Tests.Upper P90",
+              "nativeQueryRef": "Upper P90"
             }
           ]
         }
