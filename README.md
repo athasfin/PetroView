@@ -2,27 +2,33 @@
 
 **Oilfield production analytics and forecasting for Norway’s Volve field**
 
+### [Open the live dashboard ↗](https://athasfin.github.io/PetroView/)
+
+Select a well, switch between oil, gas and water cut, or compare three forecasts against recorded production. The dashboard runs in your browser without a download or sign-in.
+
+[![PetroView dashboard preview showing field production, forecast errors and well rankings](docs/PetroView-Preview.png)](https://athasfin.github.io/PetroView/)
+
 PetroView uses Python and SQLite to turn daily production records from six North Sea wells into a dashboard, an Excel operating margin model and a Power BI report. It tracks oil, gas and produced water from February 2008 through September 2016.
 
 **Key finding** — Across 80 monthly tests, using the previous month’s oil rate reduced mean absolute error by 427 barrels per day compared with a random forest.
 
 [Download the complete project](https://github.com/athasfin/PetroView/archive/refs/heads/main.zip) · [Compare models](#which-model-performed-best) · [Reproduce the results](#rebuild) · [Report a problem](https://github.com/athasfin/PetroView/issues/new/choose)
 
-![Volve recorded oil rates and one-month random forest forecasts from 2010 to 2016](docs/field.svg)
-
 ## Explore the project
 
-Extract the ZIP and open `PetroView-Volve.html` in a browser. The dashboard works offline without Python or a server.
+For offline access, extract the ZIP and open `PetroView-Volve.html` in a browser. The dashboard works offline without Python or a server.
 
 | Start here | What to explore |
 | --- | --- |
-| [Interactive dashboard](PetroView-Volve.html) | Open locally in a browser. Switch producers, inspect water cut and export predictions. |
+| [Interactive dashboard](https://athasfin.github.io/PetroView/) | Open in a browser. Switch producers, inspect water cut and export predictions. |
 | [Excel economics](Volve-Economics.xlsx) | Change the price and cost assumptions to see annual operating margins. |
 | [Power BI project](PowerBI/PetroView.pbip) | Open the complete project folder in Power BI Desktop. |
 | [Monthly volumes](production.csv) | Inspect 311 well-month records in standard cubic metres. |
 | [Forecast results](backtest.csv) | Check predictions against observations in barrels per day. |
 
 ## Which model performed best?
+
+![Volve recorded oil rates and one-month random forest forecasts from 2010 to 2016](docs/field.svg)
 
 Each model predicted the next month’s average daily oil rate. The table shows mean absolute error (MAE) from February 2010 through September 2016, including shutdowns. Lower values indicate smaller errors.
 
