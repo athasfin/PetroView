@@ -1,0 +1,94 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.1.0/schema.json",
+  "name": "00000000000000000003",
+  "position": {
+    "x": 16,
+    "y": 360,
+    "width": 620,
+    "height": 330,
+    "z": 3,
+    "tabOrder": 3
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Production"
+                    }
+                  },
+                  "Property": "well"
+                }
+              },
+              "queryRef": "Production.well",
+              "nativeQueryRef": "well"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Production"
+                    }
+                  },
+                  "Property": "Oil bbl"
+                }
+              },
+              "queryRef": "Production.Oil bbl",
+              "nativeQueryRef": "Oil bbl"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Production"
+                    }
+                  },
+                  "Property": "Gas Sm3"
+                }
+              },
+              "queryRef": "Production.Gas Sm3",
+              "nativeQueryRef": "Gas Sm3"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Production"
+                    }
+                  },
+                  "Property": "Water Sm3"
+                }
+              },
+              "queryRef": "Production.Water Sm3",
+              "nativeQueryRef": "Water Sm3"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Production"
+                    }
+                  },
+                  "Property": "Water cut"
+                }
+              },
+              "queryRef": "Production.Water cut",
+              "nativeQueryRef": "Water cut"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

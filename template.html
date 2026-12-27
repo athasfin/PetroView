@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PetroView • Production review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef3f5;color:#143044;font:15px system-ui;font-variant-numeric:tabular-nums}header{background:#102f42;color:white;padding:19px 5%;display:flex;align-items:center;gap:13px}header b{font-size:23px}header span{margin-left:auto;color:#ffd799;font-size:13px}main{width:92%;max-width:1120px;margin:auto;padding:22px 0}h1{letter-spacing:-1px;font-size:30px;margin:0}h2{font-size:18px;margin:0 0 6px}p,small{color:#506879;line-height:1.55;margin:4px 0 10px}section,article{background:white;border:1px solid #dce5e9;border-radius:13px;padding:19px}section{margin-top:15px}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:12px}strong{display:block;font-size:27px;margin-top:7px}select,button{font:inherit;color:#113848;border:1px solid #b8cbd3;border-radius:7px;padding:8px;background:white;cursor:pointer}button{background:#12685e;color:white}svg{width:100%;display:block}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:right;padding:10px;border-bottom:1px solid #e4ebef}th:first-child,td:first-child{text-align:left}th{font-size:13px;color:#567}td button{padding:4px 10px}section{overflow:auto}#chart{min-width:630px}#note{background:#edf7f5;padding:11px;color:#16564c;border-radius:7px}.accent{color:#bb5515}@media(max-width:740px){.grid{grid-template-columns:1fr 1fr}article{padding:12px}strong{font-size:21px}}
+</style>
+<header><b>◈ PetroView</b><span>VOLVE &nbsp; / &nbsp; NORTH SEA</span></header>
+<main><div class=row><div><h1>Production history</h1><p id=dates></p></div><label>Field or well &nbsp;<select id=well></select></label></div>
+<div id=cards class=grid></div>
+<section><div class=row><h2>Monthly production</h2><select id=metric aria-label="Chart metric"><option value=4>Oil (bbl/day)</option><option value=5>Water cut (%)</option><option value=2>Gas (million Sm³)</option></select></div><div id=chart></div></section>
+<section><div class=row><h2>One month ahead</h2><select id=model aria-label="Forecast model"><option value=2>Random forest</option><option value=3>Last month</option><option value=4>Exponential decline</option></select></div>
+<p id=note></p><div id=back></div><button id=download>Save forecast comparison</button></section>
+<section><h2>Oil production by well</h2><p>Select a producer to see its recorded history. Water cut uses total produced liquids.</p><table><thead><tr><th>Producer</th><th>Oil (million bbl)</th><th>Share</th><th>Water cut</th><th>Reported months</th></tr></thead><tbody id=ranking></tbody></table></section>
+<p>Equinor Volve field data, 2008–2016. September 2016 includes shutdown. Forecasts are historical tests. Blank water cuts mean zero liquid volume. <a href="https://www.equinor.com/energy/volve-data-sharing">Data source</a></p></main>
+<script>
+const data=__DATA__, $=id=>document.getElementById(id),well=$('well'),metric=$('metric'),model=$('model'),fmt=v=>Math.round(v).toLocaleString('en-US');
+const sum=(a,i)=>a.history.reduce((n,r)=>n+r[i],0),cut=a=>(100*sum(a,3)/(sum(a,1)+sum(a,3))).toFixed(1)+'%';
+function plot(rows,idx,extra){
+ let top=Math.max(1,...rows.flatMap(r=>[r[idx],extra?r[extra]:0]))*1.06;
+ let X=i=>rows.length===1?502:83+i*838/(rows.length-1),Y=v=>228-v*205/top;
+ let s='<svg viewBox="0 0 1000 268" style="min-width:580px" fill="#536975" font-size="14">';
+ for(let i=0;i<=4;i++){let v=top*i/4;s+='<path stroke="#dce6ea" d="M83 '+Y(v)+'H928"/><text x="72" text-anchor="end" y="'+(Y(v)+5)+'">'+(top>100?fmt(v):v.toFixed(1))+'</text>'}
+ for(let i=0;i<rows.length;i+=Math.ceil(rows.length/7))s+='<text x="'+X(i)+'" text-anchor="middle" y="255">'+rows[i][0]+'</text>';
+ for(let j of extra?[idx,extra]:[idx]){
+ let c=j===extra?'#c15a15':'#00766c',path='',dots='',on=false;
+ rows.forEach((r,i)=>{if(r[j]==null){on=false;return}
+ path+=(on?'L':'M')+X(i)+' '+Y(r[j]);on=true;
+ dots+='<circle fill="'+c+'" cx="'+X(i)+'" cy="'+Y(r[j])+'" r="3"><title>'+r[0]+' • '+r[j].toFixed(2)+'</title></circle>'});
+ s+='<path fill="none" stroke="'+c+'" stroke-width="2.4" d="'+path+'"/>'+dots}
+ return s+'</svg>'
+}
+function draw(){
+ let a=data[well.value],h=a.history,t=a.test,j=+model.value;
+ $('dates').textContent=h[0][0]+' to '+h.at(-1)[0]+' • '+h.length+' reported months';
+ $('cards').innerHTML=['Oil · million bbl','Gas · million Sm³','Water · million Sm³','Water cut'].map((k,i)=>'<article>'+k+'<strong>'+[(sum(a,1)*6.28981077/1e6).toFixed(2),(sum(a,2)/1e6).toFixed(2),(sum(a,3)/1e6).toFixed(2),cut(a)][i]+'</strong></article>').join('');
+ $('chart').innerHTML=plot(h.map(r=>[r[0],r[1],r[2]/1e6,r[3],r[4],r[5]==null?null:r[5]*100]),+metric.value);
+ $('download').hidden=model.disabled=!t.length;
+ $('back').innerHTML=t.length?plot(t,1,j):'';
+ $('note').innerHTML=t.length?'<b style="color:#00766c">Actual</b> and <b class=accent>predicted</b> oil • '+t.length+' test months • Mean absolute error in bbl/day<br>'+['Random forest','Last month','Decline'].map((k,i)=>k+' '+fmt(t.reduce((v,r)=>v+Math.abs(r[1]-r[i+2]),0)/t.length)).join(' &nbsp; / &nbsp; '):'Insufficient contiguous history for this test. Select Volve or a longer-producing well.';
+ $('download').onclick=()=>{let link=document.createElement('a');link.href=URL.createObjectURL(new Blob(['month,actual,forest,flat,decline\n'+t.map(r=>r.join(',')).join('\n')]));link.download='Volve-test.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)}
+}
+Object.keys(data).forEach(k=>well.add(new Option(k,k)));
+for(let [k,a] of Object.entries(data).slice(1).sort((x,y)=>sum(y[1],1)-sum(x[1],1))){
+ $('ranking').innerHTML+='<tr><td><button onclick="well.value=this.textContent;draw();window.scrollTo(0,0)">'+k+'</button></td><td>'+(sum(a,1)*6.28981077/1e6).toFixed(2)+'</td><td>'+(100*sum(a,1)/sum(data.Volve,1)).toFixed(1)+'%</td><td>'+cut(a)+'</td><td>'+a.history.length+'</td></tr>'}
+well.onchange=metric.onchange=model.onchange=draw;draw()
+</script></html>

@@ -1,0 +1,28 @@
+name: Report a problem
+description: Flag a data discrepancy, forecast error or display problem.
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected component
+      options:
+        - Dashboard
+        - Production data or SQL
+        - Forecasts
+        - Power BI
+        - Excel economics
+        - Documentation or setup
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What happened?
+      description: Include the expected result, actual result and steps to reproduce. For a data discrepancy, include the well, month and units.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Application and version
+      placeholder: Python 3.12, Excel 365 or a browser version
